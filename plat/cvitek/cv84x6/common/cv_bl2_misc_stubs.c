@@ -121,6 +121,10 @@ retry_from_flash:
 		ret = load_bl32(retry);
 		if (ret < 0)
 			continue;
+
+		/* Notification to MCU: DDR has been initialized */
+		mmio_write_32(0x281000DC, 0x80000000);
+
 		ret = load_blmcu(retry);
 		if (ret < 0)
 			continue;
