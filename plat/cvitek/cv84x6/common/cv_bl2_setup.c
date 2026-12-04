@@ -529,7 +529,7 @@ void bm_storage_boot_loader_version(uint32_t addr)
 
 void enable_top_wdt(void)
 {
-	// config top wdt 30s
+	mmio_setbits_32(TOP_BASE + 0x8, 0x4);
 	mmio_write_32((PERI_WDT0_BASE + 0x4), 0xEE);
 	mmio_write_32((PERI_WDT0_BASE + 0x1c), 0x5969);
 	mmio_write_32(PERI_WDT0_BASE, 0xD1);
@@ -761,10 +761,8 @@ void platform_setup(void)
 	//switch_rtc_mode_1st_stage();
 
 	set_rtc_en_registers();
-	
+
 	bm_storage_boot_loader_version(BL2_VERSION_BASE);
-	// if (BOOT_SRC_UART != p_rom_api->get_boot_src())
-	// 	enable_top_wdt();
 }
 
 void plat_setup_early_console(void)
@@ -784,6 +782,8 @@ void bl2_early_platform_setup2(u_register_t arg0, u_register_t arg1,
 	platform_setup();
 	//platform_warmentry();
 	load_ddr();
+	if (BOOT_SRC_UART != p_rom_api->get_boot_src())
+		enable_top_wdt();
 }
 
 void bl2_plat_arch_setup(void)
