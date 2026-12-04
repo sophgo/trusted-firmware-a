@@ -477,21 +477,33 @@ static void __dead2 bm_system_off(void)
 
 static void __dead2 bm_system_reset(void)
 {
+	bool is_se13;
+	unsigned int wait;
+	unsigned int pwr_cyc_on;
+
+	pwr_cyc_on = 0;
 	/* OEM PRODUCT at RTC SRAM (0x5207F00) offset 0xD0: check for "SE13V1" */
-	bool is_se13 = (mmio_read_8(0x5207FD0) == 'S' &&
-			mmio_read_8(0x5207FD1) == 'E' &&
-			mmio_read_8(0x5207FD2) == '1' &&
-			mmio_read_8(0x5207FD3) == '3' &&
-			mmio_read_8(0x5207FD4) == 'V' &&
-			mmio_read_8(0x5207FD5) == '1');
+	is_se13 = (mmio_read_8(0x5207FD0) == 'S' &&
+		   mmio_read_8(0x5207FD1) == 'E' &&
+		   mmio_read_8(0x5207FD2) == '1' &&
+		   mmio_read_8(0x5207FD3) == '3' &&
+		   mmio_read_8(0x5207FD4) == 'V' &&
+		   mmio_read_8(0x5207FD5) == '1');
 
+	mmio_clrbits_32(REG_RTC_CTRL_BASE + RTCSYS_RST_CTRL, 1 << 1);
+
+	mmio_write_32(REG_RTC_BASE + 0x3C, 0x1);
 	mmio_write_32(REG_RTC_BASE + RTC_EN_PWR_CYC_REQ, 0x01);
-	while (mmio_read_32(REG_RTC_BASE + RTC_EN_PWR_CYC_REQ) != 0x01)
-		;
+	wait = 10000;
+	while (wait--) {
+		if (mmio_read_32(REG_RTC_BASE + RTC_EN_PWR_CYC_REQ) == 0x01) {
+			pwr_cyc_on = 1;
+			break;
+		}
+		mdelay(1);
+	}
 
-	mmio_write_32(0x050250ac, 0x1);
-	while (mmio_read_32(0x050250ac) != 0x1)
-		;
+	mmio_clrsetbits_32(REG_RTC_CTRL_BASE + RTC_POR_RST_CTRL, 0x3, 0x1);
 
 	if (is_se13) {
 		mmio_write_32(REG_RTC_BASE + RTC_EN_PWR_VBAT_DET, 0x7);
@@ -501,8 +513,14 @@ static void __dead2 bm_system_reset(void)
 		NOTICE("drive PWR_ON low via GPIO push-pull...\n");
 	}
 
-	mmio_write_32(REG_RTC_CTRL_BASE + RTC_CTRL0_UNLOCKKEY, 0xAB18);
-	mmio_setbits_32(REG_RTC_CTRL_BASE + RTC_CTRL0, 0xFFFF0800 | (0x1 << 3));
+	if (pwr_cyc_on) {
+		mmio_write_32(REG_RTC_CTRL_BASE + RTC_CTRL0_UNLOCKKEY, 0xAB18);
+		mmio_write_32(REG_RTC_CTRL_BASE + RTC_CTRL0, (1 << 19) | (1 << 3));
+	} else {
+		mmio_write_32(REG_RTC_BASE + RTC_EN_WDT_RST_REQ, 0x01);
+		mmio_write_32(REG_RTC_CTRL_BASE + RTC_CTRL0_UNLOCKKEY, 0xAB18);
+		mmio_write_32(REG_RTC_CTRL_BASE + RTC_CTRL0, (1 << 21) | (1 << 5));
+	}
 	panic();
 }
 
