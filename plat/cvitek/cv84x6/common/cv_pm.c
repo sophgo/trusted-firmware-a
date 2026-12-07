@@ -482,6 +482,8 @@ static void __dead2 bm_system_reset(void)
 	unsigned int pwr_cyc_on;
 
 	pwr_cyc_on = 0;
+	NOTICE("reset: enter system_reset\n");
+	console_flush();
 	/* OEM PRODUCT at RTC SRAM (0x5207F00) offset 0xD0: check for "SE13V1" */
 	is_se13 = (mmio_read_8(0x5207FD0) == 'S' &&
 		   mmio_read_8(0x5207FD1) == 'E' &&
@@ -503,6 +505,11 @@ static void __dead2 bm_system_reset(void)
 		mdelay(1);
 	}
 
+	NOTICE("reset: pwr_cyc_req=0x%x pwr_cyc_on=%u wait_left=%u se13=%d\n",
+	       mmio_read_32(REG_RTC_BASE + RTC_EN_PWR_CYC_REQ), pwr_cyc_on,
+	       wait, is_se13);
+	console_flush();
+
 	mmio_clrsetbits_32(REG_RTC_CTRL_BASE + RTC_POR_RST_CTRL, 0x3, 0x1);
 
 	if (is_se13) {
@@ -514,9 +521,15 @@ static void __dead2 bm_system_reset(void)
 	}
 
 	if (pwr_cyc_on) {
+		NOTICE("reset: enter power cycle\n");
+		console_flush();
 		mmio_write_32(REG_RTC_CTRL_BASE + RTC_CTRL0_UNLOCKKEY, 0xAB18);
 		mmio_write_32(REG_RTC_CTRL_BASE + RTC_CTRL0, (1 << 19) | (1 << 3));
+		NOTICE("reset: power cycle still alive\n");
+		console_flush();
 	} else {
+		NOTICE("reset: skip power cycle\n");
+		console_flush();
 		mmio_write_32(REG_RTC_BASE + RTC_EN_WDT_RST_REQ, 0x01);
 		mmio_write_32(REG_RTC_CTRL_BASE + RTC_CTRL0_UNLOCKKEY, 0xAB18);
 		mmio_write_32(REG_RTC_CTRL_BASE + RTC_CTRL0, (1 << 21) | (1 << 5));
