@@ -642,6 +642,37 @@ int pwm0_ch0_duty50(void)
 	return 0;
 }
 
+extern struct rom_api *p_rom_api;
+
+/* PWRON: board standby power-on enable */
+void pwron_pull_high(void)
+{
+#if defined(BOOT_FROM_EMMC)
+	static char blk[512] __aligned(512);
+
+	/* OEM info lives on eMMC; unreadable when booted from SD/NOR/USB */
+	if (p_rom_api->get_boot_src() != BOOT_SRC_EMMC) {
+		NOTICE("PWRON: not eMMC boot, skip\n");
+		return;
+	}
+
+	/* OEM product string sits at boot2 offset 0xD0 */
+	inv_dcache_range((uintptr_t)blk, sizeof(blk));
+	if (p_rom_api->rw_emmc_boot2(blk, 0, sizeof(blk), 0) < 0 ||
+	    memcmp(&blk[0xD0], "SE13", 4) != 0) {
+		NOTICE("PWRON: not SE13, skip\n");
+		return;
+	}
+
+	PINMUX_CONFIG(PWR_ON, PWR_GPIO8, G8);
+	/* PU_EN=1/PD_EN=0: hold high after the output driver is lost */
+	mmio_clrsetbits_32(0x05027804, 0xC, 0x4);
+	mmio_setbits_32(0x05021004, (0x1 << 8));	/* DDR: output */
+	mmio_setbits_32(0x05021000, (0x1 << 8));	/* DR: high */
+	NOTICE("PWRON: raise power-on\n");
+#endif
+}
+
 void pwm_init(void)
 {
 	PINMUX_CONFIG(PWM0, PWM0, G3);
@@ -751,6 +782,9 @@ void platform_setup(void)
 
 	rom_api_redirect();
 	pwm_init();
+
+	/* raise power-on before pcie_init */
+	pwron_pull_high();
 
 #ifdef CONFIG_PCIE_INIT
 	pcie_init();
