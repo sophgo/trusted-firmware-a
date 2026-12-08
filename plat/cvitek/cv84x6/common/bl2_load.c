@@ -1110,7 +1110,7 @@ retry_from_flash:
 	// console_flush();
 	//switch_rtc_mode_2nd_stage();
 
-	// feed_dog();
+	feed_dog();
 #else
 	NOTICE("M/%lx/N/%lx/", monitor_entry, loader_2nd_entry);
 	monitor_entry = CVIMMAP_MONITOR_ADDR;

@@ -531,7 +531,7 @@ void enable_top_wdt(void)
 {
 	mmio_setbits_32(TOP_BASE + 0x8, 0x4);
 	mmio_write_32((PERI_WDT0_BASE + 0x4), 0xEE);
-	mmio_write_32((PERI_WDT0_BASE + 0x1c), 0x5969);
+	mmio_write_32((PERI_WDT0_BASE + 0x1c), 0xB2D1);
 	mmio_write_32(PERI_WDT0_BASE, 0xD1);
 }
 
@@ -781,9 +781,9 @@ void bl2_early_platform_setup2(u_register_t arg0, u_register_t arg1,
 
 	platform_setup();
 	//platform_warmentry();
-	load_ddr();
 	if (BOOT_SRC_UART != p_rom_api->get_boot_src())
 		enable_top_wdt();
+	load_ddr();
 }
 
 void bl2_plat_arch_setup(void)
