@@ -489,6 +489,9 @@ static void __dead2 bm_system_off(void)
 
 static void __dead2 bm_system_reset(void)
 {
+	NOTICE("reset: enter system_reset\n");
+	console_flush();
+
 	// clear spinand sv vec in case stuck at next boot.
 	mmio_setbits_32(CLKGEN_BASE + 0x168, 0x1f0000); // Enable clk_tpu
 	// enable tpu
@@ -499,6 +502,8 @@ static void __dead2 bm_system_reset(void)
 	mmio_write_32(REG_RTC_BASE + RTC_EN_PWR_CYC_REQ, 0x01);
 	while (mmio_read_32(REG_RTC_BASE + RTC_EN_PWR_CYC_REQ) != 0x01)
 		;
+	NOTICE("reset: enter power cycle\n");
+	console_flush();
 
 	mmio_write_32(REG_RTC_CTRL_BASE + RTC_CTRL0_UNLOCKKEY, 0xAB18);
 	mmio_setbits_32(REG_RTC_CTRL_BASE + RTC_CTRL0, 0xFFFF0800 | (0x1 << 3));
