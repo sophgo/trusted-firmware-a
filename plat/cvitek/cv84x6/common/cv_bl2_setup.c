@@ -815,7 +815,12 @@ void bl2_early_platform_setup2(u_register_t arg0, u_register_t arg1,
 
 	platform_setup();
 	//platform_warmentry();
-	if (BOOT_SRC_UART != p_rom_api->get_boot_src())
+	uint32_t boot_src = p_rom_api->get_boot_src();
+
+	/* UART download and PCIe(EP) boot must not arm the watchdog: both
+	 * wait on an external host and can idle for far longer than the
+	 * 60s timeout, which would reset the SoC mid-transfer. */
+	if (BOOT_SRC_UART != boot_src && BOOT_SRC_PCIE != boot_src)
 		enable_top_wdt();
 	load_ddr();
 }
